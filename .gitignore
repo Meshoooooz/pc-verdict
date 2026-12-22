@@ -1,0 +1,11 @@
+# Builds: the app and the setup are attached to each release instead
+*.exe
+dist/
+
+# The 4K test videos are large (about 470 MB): see "4K test videos" in the README
+Videos/
+
+# Reports saved while testing (they contain the tested PC's serial number)
+*.pdf
+report*.html
+report*.png
