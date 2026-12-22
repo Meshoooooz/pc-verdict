@@ -296,6 +296,7 @@ namespace PCVerdict
             var t = Get(id);
             t.Status = status;
             t.Detail = detail ?? "";
+            version++;
             if (status == TestStatus.Pass || status == TestStatus.Warn || status == TestStatus.Fail)
             {
                 if (RunningLevel != null && TestLevel.Matters(id)) levels[id] = RunningLevel;
@@ -304,6 +305,11 @@ namespace PCVerdict
             else if (status != TestStatus.Running) levels.Remove(id);
             if (Changed != null) Changed(t);
         }
+
+        // Counts changes to the results, so the exit prompt can tell whether they changed after the report was saved.
+        static int version, savedVersion;
+        public static bool Saved { get { return version == savedVersion; } }
+        public static void MarkSaved() { savedVersion = version; }
 
         public static void ResetAll()
         {

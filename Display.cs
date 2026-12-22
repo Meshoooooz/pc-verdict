@@ -477,11 +477,12 @@ namespace PCVerdict
         {
             var names = files.Select(f => System.IO.Path.GetFileName(f)).ToList();
             var parts = new List<string>();
-            if (names.Any(n => MixkitClips.Contains(n, StringComparer.OrdinalIgnoreCase)))
-                parts.Add("4K nature clips from Mixkit (Mixkit free license)");
-            if (names.Any(n => n.IndexOf("Jellyfin", StringComparison.OrdinalIgnoreCase) >= 0))
-                parts.Add("3840 × 2160 H.264 test clip from the Jellyfin project (by Gnattu, CC BY-SA 4.0)");
-            return parts.Count == 0 ? null : "Included videos: " + string.Join("; ", parts) + ".";
+            int mixkit = names.Count(n => MixkitClips.Contains(n, StringComparer.OrdinalIgnoreCase));
+            bool jellyfin = names.Any(n => n.IndexOf("Jellyfin", StringComparison.OrdinalIgnoreCase) >= 0);
+            if (mixkit > 0) parts.Add((mixkit == 1 ? "4K nature clip" : "4K nature clips") + " from Mixkit (Mixkit free license)");
+            if (jellyfin) parts.Add("3840 × 2160 H.264 test clip from the Jellyfin project (by Gnattu, CC BY-SA 4.0)");
+            if (parts.Count == 0) return null;
+            return (mixkit + (jellyfin ? 1 : 0) == 1 ? "Included video: " : "Included videos: ") + string.Join("; ", parts) + ".";
         }
 
         bool PlayVideos(List<string> files)

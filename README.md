@@ -40,24 +40,27 @@ Hardware details, stress tests, a guided checklist and a report you can share.
 
 Windows may show *"Windows protected your PC"* because the app isn't signed: choose **More info › Run anyway**.
 
-No install wanted? Download **PCVerdict.exe** from the same release and run it directly, for example from a USB stick on the PC you're checking.
+No install wanted? Download **PCVerdict.exe** from the same release and run it directly, for example from a USB stick on the PC you're checking. It comes without the 4K test video.
 
 PC Verdict asks for administrator rights each time it opens: it needs them to read the disk's health and to scan the disk.
 
 **Needs** Windows 10 or 11. Nothing else to install.
 
-## 4K test videos
+## 4K test video
 
-The display test can play 4K videos to check the screen. They aren't in the download (about 470 MB): pick any 4K video when the app asks, or put videos in a `Videos` folder next to `PCVerdict.exe`. The clips used while making the app are nature clips from [Mixkit](https://mixkit.co) (Mixkit Free License) and a [Jellyfin test video](https://repo.jellyfin.org/test-videos/) (CC BY-SA 4.0, by Gnattu).
+The setup installs a 4K test video for the Display page: a colorful macaw parrot clip (3840 × 2160, 20 seconds, 33 MB) from [Mixkit](https://mixkit.co), under the [Mixkit Stock Video Free License](https://mixkit.co/license/), re-encoded to a smaller file. Press **Play 4K video** on the Display page.
+
+To test with other videos, put them in the `Videos` folder inside the install folder, or press **Choose another…**. The portable `PCVerdict.exe` comes without the video: choose any video when the app asks, or put videos in a `Videos` folder next to it.
 
 ## Build it yourself
 
 No Visual Studio needed: the scripts use the C# compiler that comes with Windows.
 
 ```powershell
-.\build.ps1                # PCVerdict.exe
-.\setup\build-setup.ps1    # dist\PCVerdict-Setup.exe (builds the app first)
-.\tools\make-icon.ps1      # PCVerdict.ico and the logo pictures, drawn from Logo.cs
+.\build.ps1                   # PCVerdict.exe
+.\tools\make-test-video.ps1   # setup\video: the 4K test video the setup installs (downloads the Mixkit clip, about 95 MB)
+.\setup\build-setup.ps1       # dist\PCVerdict-Setup.exe (builds the app first)
+.\tools\make-icon.ps1         # PCVerdict.ico and the logo pictures, drawn from Logo.cs
 ```
 
 ## Command line

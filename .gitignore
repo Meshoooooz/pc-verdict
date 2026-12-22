@@ -2,8 +2,9 @@
 *.exe
 dist/
 
-# The 4K test videos are large (about 470 MB): see "4K test videos" in the README
+# Local test videos (large), and the setup's 4K test video, which tools\make-test-video.ps1 makes
 Videos/
+setup/video/*.mp4
 
 # Reports saved while testing (they contain the tested PC's serial number)
 *.pdf

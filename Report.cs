@@ -411,6 +411,7 @@ namespace PCVerdict
             var rb = new ReportBuilder(SysInfo.Last);
             var images = rb.Pages().Select(p => Snap(p, ReportBuilder.PageW, ReportBuilder.PageH, 2)).ToList();
             Pdf.Write(path, images, "Device test report - " + rb.Model);
+            Results.MarkSaved();
         }
 
         public static void SavePng(string path)
@@ -423,11 +424,13 @@ namespace PCVerdict
             var enc = new PngBitmapEncoder();
             enc.Frames.Add(BitmapFrame.Create(bmp));
             using (var fs = File.Create(path)) enc.Save(fs);
+            Results.MarkSaved();
         }
 
         public static void SaveHtml(string path)
         {
             File.WriteAllText(path, HtmlReport.Build(SysInfo.Last ?? new List<Section>()), Encoding.UTF8);
+            Results.MarkSaved();
         }
 
         public static void Print()
@@ -622,6 +625,13 @@ namespace PCVerdict
                             "PDF = A4 pages for printing or sending.  Image = one long picture for chat apps.  Web page = opens in any browser.";
             }
             finally { building = false; }
+        }
+
+        // The exit prompt's "Save report…": the same as the Save PDF button.
+        public async void AskSave()
+        {
+            await App.Main.Overview.EnsureLoaded();
+            Save("pdf");
         }
 
         void Save(string kind)

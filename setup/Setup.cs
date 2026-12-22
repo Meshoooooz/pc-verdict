@@ -1,8 +1,10 @@
-// PC Verdict Setup: installs PCVerdict.exe (stored inside this file) to Program Files, adds Start menu and desktop
-// shortcuts and an entry in Settings > Apps, and removes it all again. Built by setup\build-setup.ps1.
+// PC Verdict Setup: installs PCVerdict.exe and the 4K test video (stored inside this file) to Program Files, adds
+// Start menu and desktop shortcuts and an entry in Settings > Apps, and removes it all again. Built by
+// setup\build-setup.ps1, which builds this file twice: a small uninstall.exe (no files inside), then the setup with
+// PCVerdict.exe, uninstall.exe and the video inside.
 //
 //   PCVerdict-Setup.exe [/S] [/D=<folder>] [/nodesktop] [/norun]   install (/S: no window)
-//   uninstall.exe [/S]                                             uninstall (copied to the install folder)
+//   uninstall.exe [/S]                                             uninstall (put in the install folder)
 //
 // With its manifest it always runs as administrator and installs for every user. A copy built without the manifest
 // (only for testing) installs just for the current user instead.
@@ -34,12 +36,17 @@ namespace PCVerdict
     static class Setup
     {
         public const string Name = "PC Verdict";
-        public const string Version = "1.0.0";
+        public const string Version = "1.0.1";
         public const string Publisher = "Glow Digital";
         public const string Url = "https://www.glowdigital.me";
         public const string ExeName = "PCVerdict.exe";
         public const string UninstallerName = "uninstall.exe";
         const string RegKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\PCVerdict";
+
+        // Other files stored inside the setup (resource name = path in the install folder). Uninstalling deletes only
+        // these, so videos the user added to the Videos folder stay.
+        static readonly string[] ExtraFiles = { @"Videos\1 Macaw parrot (4K).mp4", @"Videos\Credits.txt" };
+        const string VideosFolder = "Videos";
 
         public static bool Silent;
 
@@ -165,19 +172,21 @@ namespace PCVerdict
             Report(progress, 0.1, "Closing " + Name + " if it's open…");
             CloseApp(dir);
 
-            Report(progress, 0.3, "Copying files…");
+            Report(progress, 0.25, "Copying files…");
             Directory.CreateDirectory(dir);
             var exe = Path.Combine(dir, ExeName);
-            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(ExeName))
-            {
-                if (s == null) throw new InvalidOperationException("This setup file is damaged: download it again.");
-                var tmp = exe + ".new";
-                using (var f = File.Create(tmp)) s.CopyTo(f);
-                if (File.Exists(exe)) File.Delete(exe);
-                File.Move(tmp, exe);
-            }
+            if (!Extract(ExeName, exe)) throw new InvalidOperationException("This setup file is damaged: download it again.");
             var uninstaller = Path.Combine(dir, UninstallerName);
-            if (!SelfPath.Equals(uninstaller, StringComparison.OrdinalIgnoreCase)) File.Copy(SelfPath, uninstaller, true);
+            if (!SelfPath.Equals(uninstaller, StringComparison.OrdinalIgnoreCase) && !Extract(UninstallerName, uninstaller))
+                File.Copy(SelfPath, uninstaller, true);
+            long bytes = new FileInfo(exe).Length + new FileInfo(uninstaller).Length;
+
+            Report(progress, 0.4, "Copying the 4K test video…");
+            foreach (var rel in ExtraFiles)
+            {
+                var path = Path.Combine(dir, rel);
+                if (Extract(rel, path)) bytes += new FileInfo(path).Length;
+            }
 
             Report(progress, 0.6, "Adding shortcuts…");
             Shortcut(StartMenuLink, exe, dir);
@@ -198,8 +207,7 @@ namespace PCVerdict
                 k.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
                 k.SetValue("NoModify", 1, RegistryValueKind.DWord);
                 k.SetValue("NoRepair", 1, RegistryValueKind.DWord);
-                long kb = (new FileInfo(exe).Length + new FileInfo(uninstaller).Length) / 1024;
-                k.SetValue("EstimatedSize", (int)kb, RegistryValueKind.DWord);
+                k.SetValue("EstimatedSize", (int)(bytes / 1024), RegistryValueKind.DWord);
             }
             Report(progress, 1, "Done");
             return true;
@@ -218,10 +226,14 @@ namespace PCVerdict
             bool ok = true;
             if (dir != "" && Directory.Exists(dir))
             {
-                // only the app's own files; the folder goes too if nothing else is left in it
-                foreach (var f in new[] { ExeName, UninstallerName, ExeName + ".new" })
+                // only the files the setup put there; each folder goes too if nothing else is left in it
+                foreach (var f in new[] { ExeName, UninstallerName }.Concat(ExtraFiles))
+                {
                     if (!TryDelete(Path.Combine(dir, f))) ok = false;
-                try { if (!Directory.EnumerateFileSystemEntries(dir).Any()) Directory.Delete(dir); } catch { }
+                    TryDelete(Path.Combine(dir, f) + ".new");
+                }
+                DeleteIfEmpty(Path.Combine(dir, VideosFolder));
+                DeleteIfEmpty(dir);
             }
             Report(progress, 0.9, "Removing it from Settings › Apps…");
             try { Root.DeleteSubKeyTree(RegKey, false); } catch { ok = false; }
@@ -236,18 +248,40 @@ namespace PCVerdict
             if (progress != null) progress(v, text);
         }
 
-        // The copies of PC Verdict running from this folder (they keep its file locked).
+        // The copies of PC Verdict running from this folder (they keep its file locked). Copies running from anywhere
+        // else (a portable copy on a USB stick, say) are left alone.
         static List<Process> AppsIn(string dir)
         {
             var list = new List<Process>();
             foreach (var p in Process.GetProcessesByName(Path.GetFileNameWithoutExtension(ExeName)))
             {
-                string path = "";
-                try { path = p.MainModule.FileName; } catch { }
-                if (path == "" || Path.GetDirectoryName(path).Equals(dir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) list.Add(p);
+                string path = ImagePath(p.Id);
+                if (path != "" && string.Equals(Path.GetDirectoryName(path), dir.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) list.Add(p);
                 else p.Dispose();
             }
             return list;
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern IntPtr OpenProcess(int access, bool inherit, int pid);
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern bool QueryFullProcessImageName(IntPtr process, int flags, System.Text.StringBuilder name, ref int size);
+        [DllImport("kernel32.dll")]
+        static extern bool CloseHandle(IntPtr handle);
+
+        // The .exe a process runs ("" if Windows won't say). Needs only limited access, so it also works for a copy
+        // running with other rights than the setup.
+        static string ImagePath(int pid)
+        {
+            IntPtr h = OpenProcess(0x1000 /* PROCESS_QUERY_LIMITED_INFORMATION */, false, pid);
+            if (h == IntPtr.Zero) return "";
+            try
+            {
+                var sb = new System.Text.StringBuilder(1024);
+                int size = sb.Capacity;
+                return QueryFullProcessImageName(h, 0, sb, ref size) ? sb.ToString(0, size) : "";
+            }
+            finally { CloseHandle(h); }
         }
 
         public static bool AppRunning(string dir)
@@ -269,6 +303,27 @@ namespace PCVerdict
                 catch { }
                 finally { p.Dispose(); }
             }
+        }
+
+        // Writes a file stored inside this setup to path (through a ".new" file, so a failed copy never leaves half a file).
+        // False if this setup doesn't have that file.
+        static bool Extract(string resource, string path)
+        {
+            using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream(resource))
+            {
+                if (s == null) return false;
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                var tmp = path + ".new";
+                using (var f = File.Create(tmp)) s.CopyTo(f);
+                if (File.Exists(path)) File.Delete(path);
+                File.Move(tmp, path);
+                return true;
+            }
+        }
+
+        static void DeleteIfEmpty(string folder)
+        {
+            try { if (Directory.Exists(folder) && !Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder); } catch { }
         }
 
         static bool TryDelete(string path)

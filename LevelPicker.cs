@@ -97,6 +97,7 @@ namespace PCVerdict
             });
             var btns = new StackPanel { Orientation = Orientation.Horizontal };
             cancel = Ui.Btn("Cancel");
+            cancel.Margin = new Thickness(0); // (the style's bottom margin would make the start button, next to it, taller)
             cancel.Click += (s, e) => Finish(null);
             start = Ui.Primary("");
             start.Margin = new Thickness(10, 0, 0, 0);
@@ -114,7 +115,8 @@ namespace PCVerdict
         }
 
         // A soft shadow under a rounded panel. The shadow is a separate layer, so the text stays sharp.
-        static FrameworkElement Frame(UIElement content, double width)
+        // (Also used by the exit prompt.)
+        public static FrameworkElement Frame(UIElement content, double width)
         {
             var g = new Grid { Width = width };
             g.Children.Add(new Border

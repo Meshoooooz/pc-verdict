@@ -10,6 +10,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
@@ -69,7 +70,12 @@ namespace PCVerdict
             Foreground = T.Text;
             FontFamily = T.Font;
             UseLayoutRounding = true;
-            SourceInitialized += (s, e) => Native.DarkTitleBar(this);
+            SourceInitialized += (s, e) =>
+            {
+                Native.DarkTitleBar(this);
+                var src = HwndSource.FromHwnd(new WindowInteropHelper(this).Handle);
+                if (src != null) src.AddHook(CloseHook);
+            };
 
             var root = new Grid();
             root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(244) });
@@ -307,6 +313,43 @@ namespace PCVerdict
             move.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(12, 0, t) { EasingFunction = ease });
             popup.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(160)));
             Dispatcher.BeginInvoke(new Action(FocusPopup), DispatcherPriority.Input);
+        }
+
+        public bool IsPopup(FrameworkElement popup) { return popup != null && overlayHost.Child == popup; }
+
+        // Closes the open pop-up as if the user pressed Esc, so the code that opened it hears back.
+        public void CancelPopup()
+        {
+            if (popupCancel != null) popupCancel();
+            if (PopupOpen) ClosePopup();
+        }
+
+        // ---- asking before the app closes
+
+        const int WM_SYSCOMMAND = 0x0112, SC_CLOSE = 0xF060;
+
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern bool IsWindowEnabled(IntPtr hwnd);
+
+        // The title bar's X, Alt+F4 and the taskbar's "Close window" come here as SC_CLOSE: ask first (ExitPrompt).
+        // Closing from code (the Exit button, "Restart as administrator", the setup closing the app before an update)
+        // doesn't come this way, so it doesn't ask.
+        IntPtr CloseHook(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+        {
+            if (msg == WM_SYSCOMMAND && (wParam.ToInt64() & 0xFFF0) == SC_CLOSE)
+            {
+                handled = true;
+                // while a dialog or a full-screen test is open this window is disabled: that one has to close first
+                if (IsWindowEnabled(hwnd)) Dispatcher.BeginInvoke(new Action(AskExit));
+            }
+            return IntPtr.Zero;
+        }
+
+        void AskExit()
+        {
+            if (WindowState == WindowState.Minimized) SystemCommands.RestoreWindow(this);
+            Activate();
+            ExitPrompt.Show(Close);
         }
 
         public void ClosePopup()

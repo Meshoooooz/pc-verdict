@@ -1,0 +1,14 @@
+4K test video for PC Verdict
+============================
+"Play 4K video" on the Display page plays the videos in this folder full screen, in name order, in a loop
+(N / P = next / previous video). You can add your own videos here too; MP4 files with H.264 video play everywhere.
+Uninstalling PC Verdict removes only the files it installed: videos you add here stay.
+
+
+1 Macaw parrot (4K).mp4
+-----------------------
+Title:    Macaw parrot feeding on a branch (Mixkit video 4669)
+Source:   Mixkit - https://mixkit.co/ (original file: https://assets.mixkit.co/videos/4669/4669-2160.mp4)
+Licence:  Mixkit Stock Video Free License - https://mixkit.co/license/
+          Free to use, copy and distribute; credit is appreciated but not required.
+Changes:  re-encoded to a smaller file (H.264, 3840 x 2160, 25 fps, 14 Mbps, 19.6 s). The picture itself is not edited.
